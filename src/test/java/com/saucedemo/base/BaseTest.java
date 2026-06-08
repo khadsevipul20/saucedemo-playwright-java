@@ -49,6 +49,8 @@ public abstract class BaseTest {
         browser.set(createdBrowser);
         context.set(createdContext);
         page.set(createdPage);
+        createdPage.navigate(ConfigReader.getInstance().getBaseUrl());
+        logger.info("Navigated to: {}", createdPage.url());
         logger.info("Browser setup completed for test: {}", testContext.getName());
     }
 

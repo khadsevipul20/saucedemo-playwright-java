@@ -29,7 +29,14 @@ Java Playwright is effectively equivalent to a TypeScript test suite in capabili
 
 ## Selector Strategy
 
-Selectors use user-visible locators where possible while retaining stability for this application. For example, login inputs now use `page.getByLabel("Username")` and `page.getByLabel("Password")`, and the login button uses `page.getByRole(AriaRole.BUTTON, ...)`. When a stable app-specific attribute is needed, the suite still uses the most resilient selector available.
+Selectors prioritize stable app-specific `data-test` attributes exposed by the Sauce Demo UI. Login and checkout fields do not have reliable accessible labels on the live site, so those page objects use `data-test` selectors:
+
+| Page | Locators |
+| --- | --- |
+| `LoginPage` | `[data-test="username"]`, `[data-test="password"]`, `[data-test="login-button"]` |
+| `CheckoutPage` | `[data-test="firstName"]`, `[data-test="lastName"]`, `[data-test="postalCode"]`, `[data-test="continue"]`, `[data-test="finish"]` |
+
+Other pages (e.g. `InventoryPage`, `CartPage`) also use `data-test` attributes or stable CSS selectors where appropriate. Role-based locators (e.g. `getByRole`) are used only when the element exposes a reliable accessible name, such as the nav menu button.
 
 ## Project Structure
 
@@ -37,87 +44,118 @@ Selectors use user-visible locators where possible while retaining stability for
 src/
 ├── main/java/com/saucedemo/
 │   ├── config/          # Configuration classes (BrowserFactory, ConfigReader)
-│   ├── pages/           # Page Object Model (LoginPage, InventoryPage)
-│   ├── components/      # Reusable UI components (NavBarComponent)
-│   └── utils/           # Utility functions
+│   ├── pages/           # Page Object Model (LoginPage, InventoryPage, CartPage, CheckoutPage)
+│   └── components/      # Reusable UI components (NavBarComponent)
 │
 └── test/java/com/saucedemo/
     ├── base/            # Base test class setup
-    ├── tests/           # Test classes (LoginTest, DataDrivenLoginTest)
+    ├── tests/           # Test classes (auth, e2e)
     ├── listeners/       # TestNG listeners (ScreenshotListener, ExtentReportManager, AllureTestNg)
     └── dataproviders/   # Test data providers
 
-test-output/            # Extent Reports (HTML)
-allure-results/         # Allure test results (auto-generated)
-target/allure-report/   # Generated Allure interactive dashboard
+src/test/resources/
+├── config.properties    # Default test configuration
+├── testdata/            # JSON test data (credentials.json)
+└── testng-suites/       # TestNG suite XML files (smoke, regression, e2e)
+
+test-output/             # Extent Reports (HTML) and failure screenshots
+target/allure-results/   # Allure test results (auto-generated)
+target/allure-report/    # Generated Allure interactive dashboard
 ```
 
 ## Installation
 
 ```bash
-# Install dependencies and Playwright browsers
-mvn clean install
-mvn exec:java -e -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps"
+# Install dependencies
+mvn clean install -DskipTests
+
+# Install Playwright browsers (required before first test run)
+mvn exec:java -e -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"
 ```
+
+> **Note:** Playwright downloads browser binaries on first run if they are not installed. Run the install command above to avoid timeouts during test setup.
 
 ## Configuration
 
-### Browser Configuration
-
 Edit `src/test/resources/config.properties`:
+
 ```properties
 base.url=https://www.saucedemo.com
 browser=chromium          # chromium, firefox, or webkit
-headless=true             # true or false for headless mode
-env=staging               # staging or production
-threads=2                 # number of parallel threads
+headless=false            # default in config.properties; overridden by Maven (see below)
 ```
+
+Maven system properties passed via the command line or `pom.xml` take precedence over `config.properties` for runtime execution:
+
+| Property | Default in `pom.xml` | Override example |
+| --- | --- | --- |
+| `browser` | `chromium` | `-Dbrowser=firefox` |
+| `headless` | `true` | `-Dheadless=false` |
+| `env` | `staging` | `-Denv=staging` |
+| `threads` | `2` | `-Dthreads=4` |
 
 ## Running Tests
 
-### 1. Run All Tests
+Use `mvn clean test` for a fresh build before running suites, especially after locator or page object changes.
+
+### 1. Run All Tests (Regression Suite — default)
+
+Runs the full regression suite configured in `pom.xml` (24 tests):
+
 ```bash
-mvn test
+mvn clean test
 ```
 
-### 2. Run Smoke Tests Suite (Quick Sanity Check)
+### 2. Run E2E Tests Suite
+
+Dedicated end-to-end workflow coverage (7 tests):
+
 ```bash
-mvn test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/smoke.xml
+mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml
 ```
 
-### 3. Run Regression Tests Suite (Comprehensive Coverage)
-```bash
-mvn test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/regression.xml
-```
+### 3. Run Smoke Tests Suite
 
-### 4. Run with Custom Browser
-```bash
-# Firefox
-mvn test -Dbrowser=firefox -Dheadless=true
+Quick sanity check for critical login flows:
 
-# WebKit
-mvn test -Dbrowser=webkit -Dheadless=true
-```
-
-### 5. Run with Visible Browser (Headed Mode)
-```bash
-mvn test -Dheadless=false
-```
-
-### 6. Run with Custom Thread Count (Parallel Execution)
-```bash
-# Run with 4 parallel threads
-mvn test -Dthreads=4
-```
-
-### 7. Clean Build and Run Tests
 ```bash
 mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/smoke.xml
 ```
 
-### 8. Run E2E Tests Suite (Workflow Coverage)
+### 4. Run Regression Tests Suite
+
+Explicitly run the full regression suite:
+
 ```bash
-mvn test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml
+mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/regression.xml
+```
+
+### 5. Run with Custom Browser
+
+```bash
+# Firefox
+mvn clean test -Dbrowser=firefox -Dheadless=true
+
+# WebKit
+mvn clean test -Dbrowser=webkit -Dheadless=true
+```
+
+### 6. Run with Visible Browser (Headed Mode)
+
+```bash
+mvn clean test -Dheadless=false
+```
+
+### 7. Run with Custom Thread Count (Parallel Execution)
+
+```bash
+mvn clean test -Dthreads=4
+```
+
+### 8. Run E2E Suite in Headless Mode (CI-friendly)
+
+```bash
+mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml -Dheadless=true
 ```
 
 ## Allure Report Generation & Viewing
@@ -151,32 +189,27 @@ open target/allure-report/index.html
 
 ### Quick Test & Report Generation
 ```bash
-# Run smoke tests and generate report
 mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/smoke.xml && mvn allure:report
 ```
 
 ### Run Tests, Generate Report, and View in Browser
 ```bash
-# One-command workflow: test → generate → serve
 mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/smoke.xml && mvn allure:report && mvn allure:serve
 ```
 
 ### Parallel Test Execution with Reporting
 ```bash
-# Run tests with 4 parallel threads, generate report, and serve
 mvn clean test -Dthreads=4 && mvn allure:report && mvn allure:serve
 ```
 
 ### Regression Suite with Full Report
 ```bash
-# Run comprehensive regression tests and generate detailed report
 mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/regression.xml && mvn allure:serve
 ```
 
 ### Run Dedicated E2E Workflow Suite
 ```bash
-# Run full end-to-end workflow coverage and generate report
-mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml && mvn allure:report
+mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml -Dheadless=true && mvn allure:report
 ```
 
 ## Test Suites
@@ -232,8 +265,8 @@ mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml
 - **Password**: `secret_sauce`
 
 ### Data-Driven Tests
-- Test data location: `src/test/resources/testdata/`
-- Loaded via `@DataProvider` annotations in test classes
+- Test data location: `src/test/resources/testdata/credentials.json`
+- Loaded via `@DataProvider` in `CredentialsDataProvider`
 
 ## Listeners
 
@@ -279,6 +312,22 @@ rm -rf target/allure-results allure-results
 
 ## Troubleshooting
 
+### Login Timeouts (`waiting for getByLabel("Username")` or similar)
+
+The Sauce Demo UI exposes login and checkout fields via `data-test` attributes, not accessible labels. Ensure `LoginPage` and `CheckoutPage` use `data-test` selectors and rebuild before running:
+
+```bash
+mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml
+```
+
+### Playwright Browsers Not Installed
+
+If tests fail during browser setup with download errors from `cdn.playwright.dev`:
+
+```bash
+mvn exec:java -e -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"
+```
+
 ### Allure Report Not Generating
 ```bash
 # Verify result files exist
@@ -298,12 +347,11 @@ mvn allure:report
 
 ### Browser Not Launching
 ```bash
-# Verify browser configuration in config.properties
-# Try with visible browser
-mvn test -Dheadless=false
+# Run with visible browser for local debugging
+mvn clean test -Dheadless=false
 
 # Reinstall Playwright browsers if missing
-mvn exec:java -e -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps"
+mvn exec:java -e -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"
 ```
 
 ### SLF4J Logger Warning (Non-critical)
@@ -318,7 +366,8 @@ SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder"
 ```yaml
 - name: Run Tests with Allure Report
   run: |
-    mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/smoke.xml
+    mvn exec:java -e -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"
+    mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/e2e.xml -Dheadless=true
     mvn allure:report
 ```
 
@@ -326,7 +375,8 @@ SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder"
 ```groovy
 stage('Test') {
   steps {
-    sh 'mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/smoke.xml'
+    sh 'mvn exec:java -e -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"'
+    sh 'mvn clean test -Dsurefire.suiteXmlFiles=src/test/resources/testng-suites/regression.xml -Dheadless=true'
     sh 'mvn allure:report'
     publishHTML([
       reportDir: 'target/allure-report',
@@ -352,11 +402,12 @@ Key properties in `pom.xml`:
 ## Best Practices
 
 1. **Use Page Object Model**: Keep page interactions in dedicated page classes
-2. **Use ThreadLocal for Thread Safety**: Prevents race conditions in parallel tests
-3. **Always Capture Screenshots**: Automatically handled by ScreenshotListener on failures
-4. **Use Data Providers**: For parameterized data-driven testing
-5. **Write Meaningful Test Names**: Improves readability in Allure reports
-6. **Review Allure Reports**: Analyze test trends and patterns after runs
+2. **Prefer `data-test` selectors**: Use stable app attributes for Sauce Demo form fields
+3. **Use ThreadLocal for Thread Safety**: Prevents race conditions in parallel tests
+4. **Always Capture Screenshots**: Automatically handled by ScreenshotListener on failures
+5. **Use Data Providers**: For parameterized data-driven testing
+6. **Write Meaningful Test Names**: Improves readability in Allure reports
+7. **Run `mvn clean test` after locator changes**: Ensures compiled classes match source
 
 ## Folder Structure Reference
 
@@ -367,7 +418,7 @@ Key properties in `pom.xml`:
 | `src/test/resources` | Test resources, configuration files, and TestNG suites |
 | `target/` | Maven build output and generated Allure reports |
 | `test-output/` | ExtentReports HTML output and screenshots |
-| `allure-results/` | Allure test result JSON files |
+| `target/allure-results/` | Allure test result JSON files |
 
 ## Submission Notes
 

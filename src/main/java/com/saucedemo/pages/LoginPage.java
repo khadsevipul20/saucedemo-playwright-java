@@ -2,7 +2,6 @@ package com.saucedemo.pages;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.options.AriaRole;
 
 public class LoginPage extends BasePage {
 
@@ -13,9 +12,9 @@ public class LoginPage extends BasePage {
 
     public LoginPage(Page page) {
         super(page);
-        this.usernameInput = page.getByLabel("Username");
-        this.passwordInput = page.getByLabel("Password");
-        this.loginButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Login"));
+        this.usernameInput = page.locator("[data-test=\"username\"]");
+        this.passwordInput = page.locator("[data-test=\"password\"]");
+        this.loginButton = page.locator("[data-test=\"login-button\"]");
         this.errorMessage = page.locator("[data-test=\"error\"]");
     }
 

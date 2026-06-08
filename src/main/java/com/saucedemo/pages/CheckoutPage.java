@@ -2,7 +2,6 @@ package com.saucedemo.pages;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.LoadState;
 
 public class CheckoutPage extends BasePage {
@@ -18,11 +17,11 @@ public class CheckoutPage extends BasePage {
 
     public CheckoutPage(Page page) {
         super(page);
-        this.firstNameInput = page.getByLabel("First Name");
-        this.lastNameInput = page.getByLabel("Last Name");
-        this.postalCodeInput = page.getByLabel("Zip/Postal Code");
-        this.continueButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Continue"));
-        this.finishButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Finish"));
+        this.firstNameInput = page.locator("[data-test=\"firstName\"]");
+        this.lastNameInput = page.locator("[data-test=\"lastName\"]");
+        this.postalCodeInput = page.locator("[data-test=\"postalCode\"]");
+        this.continueButton = page.locator("[data-test=\"continue\"]");
+        this.finishButton = page.locator("[data-test=\"finish\"]");
         this.errorMessage = page.locator("[data-test=\"error\"]");
         this.summaryTotal = page.locator(".summary_total_label");
         this.confirmationHeader = page.locator(".complete-header");
