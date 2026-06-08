@@ -1,0 +1,10 @@
+target/
+test-output/
+.idea/
+*.iml
+*.class
+.DS_Store
+allure-results/
+playwright-report/
+auth-state/
+.env
